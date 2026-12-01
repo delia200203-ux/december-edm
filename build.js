@@ -445,7 +445,58 @@ ${rows}</table>
     `  內容：今日主題 ${daily ? '✓' : '✗'}｜分類 ${nav.length}｜券圖/加碼 ${promoImgs.length}｜神券 ${godCoupons.length}｜大卡 ${heroProducts.length}｜${CONFIG.titles.gridProducts} ${grid1.length}｜${CONFIG.titles.gridProducts2} ${grid2.length}`
   );
   for (const w of warnings) console.warn('  ⚠ ' + w);
+  writeIndex();
   return out;
+}
+
+/** 產生首頁 index.html，列出 dist/ 裡所有 EDM（給 GitHub Pages 用） */
+function writeIndex() {
+  const dir = path.join(__dirname, 'dist');
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => /^edm-\d{8}\.html$/.test(f))
+    .sort()
+    .reverse();
+  const items = files
+    .map((f) => {
+      const d = f.slice(4, 12);
+      const label = `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6, 8)}`;
+      const title = (fs.readFileSync(path.join(dir, f), 'utf8').match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+      return `<li><a href="dist/${f}"><span class="d">${label}</span><span class="t">${title}</span></a></li>`;
+    })
+    .join('\n');
+  const html = `<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>1212 EDM 列表</title>
+<style>
+  body{margin:0;background:${C.bg};color:${C.text};font-family:${FONT}}
+  main{max-width:640px;margin:0 auto;padding:32px 16px}
+  h1{margin:0 0 4px;font-size:24px;color:${C.goldLight}}
+  p{margin:0 0 24px;color:${C.muted};font-size:14px}
+  ul{list-style:none;margin:0;padding:0}
+  li a{display:flex;gap:14px;align-items:baseline;padding:14px 16px;margin-bottom:10px;background:${C.panel};border:1px solid ${C.line};border-radius:10px;color:${C.text};text-decoration:none}
+  li a:hover{border-color:${C.gold}}
+  .d{color:${C.gold};font-weight:800;white-space:nowrap}
+  .t{font-size:14px;line-height:1.4}
+</style>
+</head>
+<body>
+<main>
+<h1>1212 年終盛典 EDM</h1>
+<p>每日 EDM 預覽，點日期打開網頁版。</p>
+<ul>
+${items}
+</ul>
+</main>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(__dirname, 'index.html'), html);
+  console.log('✔ 已更新 index.html');
 }
 
 if (require.main === module) {
