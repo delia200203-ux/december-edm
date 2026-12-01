@@ -1,0 +1,79 @@
+name: 每日 EDM 自動產生
+
+on:
+  schedule:
+    # 每天 23:37 UTC = 台灣時間隔天 07:37
+    - cron: '37 23 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '要產生的日期（YYYY-MM-DD），留空 = 今天（台灣時間）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-edm
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 決定日期、檢查是否為寄送日
+        id: date
+        run: |
+          if [ -n "${{ github.event.inputs.date }}" ]; then
+            D="${{ github.event.inputs.date }}"
+            echo "手動執行：$D"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            D=$(TZ=Asia/Taipei date +%F)
+            if grep -qx "$D" send-dates.txt; then
+              echo "$D 是寄送日，開始產生"
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$D 不是寄送日，略過"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "date=$D" >> "$GITHUB_OUTPUT"
+
+      - name: 產生 EDM
+        if: steps.date.outputs.run == 'true'
+        run: node build.js "${{ steps.date.outputs.date }}" | tee build-log.txt
+
+      - name: 存回儲存庫
+        if: steps.date.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add dist index.html
+          if git diff --cached --quiet; then
+            echo "內容沒有變化"
+          else
+            git commit -m "EDM ${{ steps.date.outputs.date }}"
+            git push
+          fi
+
+      - name: 摘要
+        if: steps.date.outputs.run == 'true'
+        run: |
+          D=${{ steps.date.outputs.date }}
+          F=edm-${D//-/}.html
+          {
+            echo "## EDM ${D}"
+            echo '```'
+            cat build-log.txt
+            echo '```'
+            echo "- 網頁版：https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/dist/${F}"
+            echo "- HTML 原始檔：https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/dist/${F}"
+          } >> "$GITHUB_STEP_SUMMARY"

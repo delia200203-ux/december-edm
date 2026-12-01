@@ -13,6 +13,16 @@ node build.js 2026-12-05   # 產生指定日期的 EDM
 
 需要 Node.js 18 以上，不用安裝其他套件。
 
+## 自動產生（GitHub Actions）
+
+`.github/workflows/daily-edm.yml` 每天台灣時間 07:37 執行：如果今天在 `send-dates.txt` 裡，就產生當天的 EDM，存回 `dist/` 並更新 `index.html`。
+
+- **改寄送日**：編輯 `send-dates.txt`，一行一個日期。
+- **手動補產生／重新產生**：GitHub 上 Actions → 「每日 EDM 自動產生」→ Run workflow，可以填日期。素材較晚上架時（例如 11:00 才上的版位），可以晚一點再手動跑一次。
+- **看結果**：執行紀錄的 Summary 會列出主旨建議、預覽文字和網頁版連結。
+
+排程只會在預設分支 `main` 上執行。
+
 ## 素材從哪裡來
 
 每次執行都會即時讀取活動頁本身使用的版位資料：
