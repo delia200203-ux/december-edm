@@ -24,18 +24,20 @@ const CONFIG = {
   campaignUrl: 'https://24h.pchome.com.tw/activity/1212',
   heroImage: 'https://24h.pchome.com.tw/sites/assets/share-images/festival/2026-12-1212.jpg',
   logoImage: 'https://static.newsleopard.com/40289dd39f422f18019f59a22fef10c2/2026-10-07-06-45-MB5bw51U',
-  // 活動頁版位（BlockId）對應到 EDM 區塊
+  // 活動頁版位對應到 EDM 區塊。
+  // 內容版位的編號每天會換（例如每日主題 12/01 是 B105、12/04 變 B108），
+  // 但前面的「標題版位」編號固定，所以這裡填標題版位，程式會取緊接在它後面的內容版位。
   blocks: {
-    nav: '144', // 分類選單（3C、電競…）
-    daily: '105', // 每日主題日（12/01 谷歌超品日…）
-    superDeal: '43', // 超級優惠橫幅（P幣/Hami/銀行）
-    todayBanner: '226', // 今日主打大圖
-    coupons: '237', // 天天夜殺券等券圖
-    bonus: '90', // 天天加碼 / P 幣加碼
-    godCoupons: ['718', '729'], // 必搶神券（文字券）
-    heroProducts: '751', // 大卡商品（耶誕首選）
-    gridProducts: '741', // 三欄商品（尾牙早販）
-    gridProducts2: '763', // 三欄商品（團圓送禮）
+    nav: '144', // 分類選單（3C、電競…）——這個本身就是內容，直接讀
+    daily: '98', // 檔期預告98 → 每日主題日（12/01 谷歌超品日…）
+    superDeal: '41', // 超級攻略41 → 超級優惠橫幅（P幣/Hami/銀行）
+    todayBanner: '219', // 超品品類219 → 今日主打大圖
+    coupons: '230', // 折價券AD230 → 天天夜殺券等券圖
+    bonus: '86', // 加碼必看86 → 天天加碼 / P 幣加碼
+    godCoupons: ['716', '727'], // 必搶神券(上)716、(下)727 → 文字券
+    heroProducts: '749', // 耶誕首選749 → 大卡商品
+    gridProducts: '738', // 尾牙早販738 → 三欄商品
+    gridProducts2: '760', // 團圓送禮760 → 三欄商品
   },
   titles: {
     heroProducts: '耶誕首選',
@@ -285,20 +287,29 @@ async function build(dateStr) {
 
   const data = await fetchCampaign(CONFIG.campaignId);
   const byId = Object.fromEntries(data.map((b) => [b.BlockId, b]));
-  const get = (id) => {
-    const b = byId[id];
+  const warnings = [];
+  /** 由標題版位找到緊接在後面的內容版位 */
+  const contentOf = (titleId) => {
+    const i = data.findIndex((b) => b.BlockId === titleId);
+    if (i < 0 || !data[i + 1]) {
+      warnings.push(`找不到標題版位 B${titleId}，活動頁版面可能改了`);
+      return null;
+    }
+    return data[i + 1];
+  };
+  const get = (titleId) => {
+    const b = contentOf(titleId);
     if (!b) return null;
     if (!isActive(b, when)) {
-      console.warn(`  · 版位 B${id} 在 ${ymd} 不在上架期間，略過`);
+      console.warn(`  · 版位 B${b.BlockId}（標題 B${titleId}）在 ${ymd} 不在上架期間，略過`);
       return null;
     }
     return b;
   };
   const B = CONFIG.blocks;
-  const warnings = [];
 
   // 每日主題
-  const dailyNodes = nodes(byId[B.daily]).filter((n) => clean(n.Link.Text));
+  const dailyNodes = nodes(contentOf(B.daily)).filter((n) => clean(n.Link.Text));
   const today = dailyNodes.find((n) => clean(n.Link.Text1) === md);
   const daily = today ? { offer: clean(today.Link.Text), theme: clean(today.Link.Text2), url: linkUrl(today.Link.Url) } : null;
   if (!daily) warnings.push(`B${B.daily} 找不到 ${md} 的每日主題`);
